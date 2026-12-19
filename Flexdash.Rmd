@@ -1,12 +1,19 @@
 ---
-title: "Final Project FlexDashboard"
-output: flexdashboard::flex_dashboard
+title: "Federal Spending FlexDashboard"
+output: 
+  flexdashboard::flex_dashboard:
+    theme:
+      version: 3
+      bootswatch: journal
+    orientation: columns
+    vertical_layout: scroll
 runtime: shiny
 ---
 
 ```{r global, include=FALSE}
 knitr::opts_chunk$set(echo = TRUE)
 library(tidyverse)
+library(flexdashboard)
 clean_spend <- read_csv("clean_spend.csv")
 library(dygraphs)
 library(ggtrout)
@@ -29,22 +36,42 @@ big_4 <- clean_spend |>
   pull(agency_name)
 ```
 
-About
+Home
 ==========================
 
-Column {data-width = 200}
+Column {data-width=295}
 -------------------------
 
-**Background Information**
+### Background Information
 
-The United States of America has an annual federal budget in the trillions, and in recent years this spending has surpassed $10 trillion. 
+The United States of America has an annual federal budget in the trillions, and in recent years this spending has surpassed $10 trillion. This spending is broken up among 111 federal agencies. Some are widely known, like the Departemnt of Defense or the FDIC, but there are also many, many smaller federal agencies that are included in the federal budget, like the Commission for the Preservation of America's Heritage Abroad or the Japan-United States Friendship Commission. Data on the federal spending of the US is publicly available through the [USA Spending API](https://api.usaspending.gov/), where the data for this project was sourced from.
 
-Column {data-width = 200}
+The goal fo this project is to create an interactive way to explore the spending trends and habits of various federal agencies to foster a greater understanding of federal spending.
+
+As seen below, federal spending as been trending upward for the past 10 years. This spending is broken up into two categories: award and non-award spending. Award spending represents money that goes directly to non-government recipients, while non-award spending includes internal government operations, salaries, and non-award payments like interest.
+
+```{r, echo = FALSE}
+clean_spend |>
+  mutate(Year = year) |>
+  group_by(Year) |>
+  summarise(`Total Spending` = dollar(sum(budgetary_obligations, na.rm = TRUE)),
+            `Award Spending` = dollar(sum(award_total), na.rm = TRUE),
+            `Non-Award Spending` = dollar(sum(nonaward_spend, na.rm = TRUE)),
+            Transactions = comma(sum(num_transactions, na.rm = TRUE))) |>
+  gt()
+```
+
+As you can see, award and non-award spending tend to make up about equal parts of the total federal spending. This is typically not the case, however, for individual agencies, as you can explore [here](#spending-breakdown-by-agency). The number of transactions referenced in the above table is the total number of award trsnactions and does not include transactions classified as non-award spending. Spending can also be viewed in one of two ways: budgetary obligations and budgetary outlay. Budgetary obligations are committed funds and are laid out in contract signings, grant awards, or hiring an employee. Budgetary obligations, however, are actual concrete money transfers. These are electronic transfers, checks, and cash only. The table above details budgetary obligations over the last 10 years, and this is the metric this project will focus on as it is how award categories are tracked and is a better snapshot of long-term government spending.
+
+
+Find code for this project [here](https://github.com/mckelveymcd/SDS264FinalProject)
+
+Column {data-width=150}
 -------------------------
 
-**Agencies**
+### Agencies
 
-See below for a table containing all agencies used in this dataset.
+See below for a table containing all agencies used in this dataset. These are mostly referred to by their abbreviations in plots to conserve space and improve readability, so reference this table to find full agency names.
 
 ```{r, echo = FALSE}
 clean_spend |>
@@ -52,14 +79,16 @@ clean_spend |>
             `Agency Name` = agency_name) |>
   select(`Agency Abbreviation`, `Agency Name`) |>
   distinct() |>
-  gt()
+  gt() |>
+  tab_options(table.width = pct(95),
+    container.height = px(450),
+    container.overflow.y = "auto")
 ```
-
-
 
 
 Interagency Spend Comparison by Year
 ==========================
+
 
 Inputs {.sidebar}
 -------------------------
@@ -97,19 +126,9 @@ clean_spend |>
 })
 ```
 
-Interagency Spend Comparison by Year
-==========================
+### Interagency Spend Comparison By Year {.no-title}
 
-```{r}
-clean_spend |>
-  group_by(year) |>
-  summarise(`Total Spending` = dollar(sum(budgetary_outlay, na.rm = TRUE)),
-            `Award Spending` = dollar(sum(award_total), na.rm = TRUE),
-            `Non-Award Spending` = dollar(sum(nonaward_spend, na.rm = TRUE)),
-            Transactions = comma(sum(num_transactions, na.rm = TRUE))) |>
-  gt()
-```
-
+The five pre-selected agencies are the five largest spenders, based on averages across the 10 years for which data was scraped. Use the sidebar to adjust what agencies are viewed. While not uniform across all agencies, the overall trend is increased spending. Some agencies, like the Federal Election Commission, have spikes of spending in certain years, while others have a more gradual increase. Explore for yourself!
 
 Spending Breakdown by Agency
 ==========================
@@ -182,6 +201,18 @@ clean_spend |>
   scale_y_continuous(labels = label_dollar())}
 })
 ```
+
+### Spending Breakdown by Agency {.no-title}
+
+Spending can be broken into award and nonaward spending, but award spending can also be broken down into 5 subcategories: 
+
+* Contracts: Binding purchase agreements from private entities.
+* Direct Payments: Money transferred from the government directly to an individual or organization (like medicare, social security, and subsidies)
+* Grants: Non-repayable financial assistance to state and local governments, universities, and other institutions
+* Indefinite Delivery Vehicles (IDVs): Umbrella contracts that give terms and pricing for future orders when exact details are undetermined.
+* Loans: Both direct and guaranteed/insured loans, including federal student loans, SBA, and FHA loans.
+
+See above to explore these categories by agency. The percentage of spending that falls into each category can be clearly tied to the agencys function. While the treasury spend essentially all of its funds on non-award expenditures (interest on the national debt), the social security administration spends it's funds almost exclusively on direct payments.
 
 Percent Utilization by Year
 ==========================
@@ -271,4 +302,8 @@ rescale = function(var){
        title = title)
 })
 ```
+
+### Percent Utilization By Year {.no-title}
+
+An agency cancelling a contract or finishing a grant under budget can have negative budgetary obligations in a fiscal year. When this occurs with an agency with a fairly small or highly variable budget, it can lead to a negative percent utilization. Some agencies with highly variable budgets, like the Federal Election Commission, can also have erroneous percent utilization, so the above plots are generated without agencies whose percent utilization is below -100% or above 150%. This is one drawback to using budgetary obligations to analyze spending instead of budgetary outlay. The ridges plot shows that most agencies are good at staying within budget, with clear humps around 90% utilization. The pink line on the ridges plot shows 100% utilization, while the green line represents 0% utilization. For simplicity, the agencies were broken into 5 roughly similar-sized budget groups, each containing about 20 agencies. The scatterplot shows where specific agencies fall. The line on the scatterplot is 100% utilization. Agencies are more red if they have a lower percent utilization and more orange the closer they were to 100% utilization. See the [homepage](###Agencies) for a key for agency names.
 

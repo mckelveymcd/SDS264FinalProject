@@ -3,6 +3,11 @@ title: "FinalProject"
 format: html
 ---
 
+This document contains two sections: data compilations and cleaning, and exploratory data analysis.
+
+
+# Data Compilation and Cleaning
+
 ```{r}
 library(tidyverse)
 library(httr)
@@ -120,6 +125,8 @@ clean_spend <- spend_data |>
 
 write.csv(clean_spend, "clean_spend.csv")
 ```
+
+# Exploratory Data Analysis
 
 ```{r}
 big_spend <- clean_spend |>
@@ -242,7 +249,6 @@ clean_spend |>
   theme_minimal() +
   geom_label_repel(aes(label = agency))
 ```
-
 
 
 ```{r}
