@@ -1,0 +1,255 @@
+---
+title: "FinalProject"
+format: html
+---
+
+```{r}
+library(tidyverse)
+library(httr)
+library(dygraphs)
+library(ggtrout)
+library(scales)
+library(ggridges)
+library(ggrepel)
+
+url1 <- "https://api.usaspending.gov/api/v2/references/toptier_agencies/"
+
+agency_list_url <- GET(url1)
+agency_list_details <- content(agency_list_url, "parsed")
+agency <- character(111)
+agency_name <- character(111)
+agency_code <- double(111)
+toptier_code <- character(111)
+
+for(i in 1:111) {
+  agency[i] = agency_list_details[[1]][[i]]$abbreviation
+  agency_name[i] = agency_list_details[[1]][[i]]$agency_name
+  agency_code[i] = agency_list_details[[1]][[i]]$agency_id 
+  toptier_code[i] = agency_list_details[[1]][[i]]$toptier_code}
+
+
+scrape_agency <- function(toptier_code){
+
+url2 <- str_c("https://api.usaspending.gov/api/v2/agency/", toptier_code, "/budgetary_resources/")
+
+resources_url <- GET(url2)
+resources_detail <- content(resources_url, "parsed")
+
+year <- double(length(resources_detail[[2]])-1)
+budgetary_resources <- double(length(resources_detail[[2]])-1)
+budgetary_obligations <- double(length(resources_detail[[2]])-1)
+budgetary_outlay <- double(length(resources_detail[[2]])-1)
+
+for(i in 2:length(resources_detail[[2]])){
+  year[i-1] <- resources_detail[[2]][[i]]$fiscal_year
+  budgetary_resources[i-1] <- resources_detail[[2]][[i]]$agency_budgetary_resources %||% NA_real_
+  budgetary_obligations[i-1] <- resources_detail[[2]][[i]]$agency_total_obligated %||% NA_real_
+  budgetary_outlay[i-1] <- resources_detail[[2]][[i]]$agency_total_outlay %||% NA_real_
+}
+
+contracts <- double(length(year))
+direct_payments <- double(length(year))
+grants <- double(length(year))
+idvs <- double(length(year))
+loans <- double(length(year))
+other <- double(length(year))
+num_transactions <- double(length(year))
+
+for(i in 1:length(year)) {
+
+url3 <- str_c("https://api.usaspending.gov/api/v2/agency/", toptier_code, "/obligations_by_award_category/?fiscal_year=", year[i])
+
+obligations_url <- GET(url3)
+obligations_details <- content(obligations_url, "parsed")
+
+contracts[i] <- obligations_details[["results"]][[1]][["aggregated_amount"]] %||% NA_real_
+direct_payments[i] <- obligations_details[["results"]][[2]][["aggregated_amount"]] %||% NA_real_
+grants[i] <- obligations_details[["results"]][[3]][["aggregated_amount"]] %||% NA_real_
+idvs[i] <- obligations_details[["results"]][[4]][["aggregated_amount"]] %||% NA_real_
+loans[i] <- obligations_details[["results"]][[5]][["aggregated_amount"]] %||% NA_real_
+other[i] <- obligations_details[["results"]][[6]][["aggregated_amount"]] %||% NA_real_
+
+url4 <- str_c("https://api.usaspending.gov/api/v2/agency/", toptier_code, "/awards/?fiscal_year=", year[i])
+
+transactions_url <- GET(url4)
+transactions_details <- content(transactions_url, "parsed")
+
+num_transactions[i] <- transactions_details[["transaction_count"]]
+
+}
+
+tbl <- tibble(toptier_code = toptier_code,
+              year = year,
+              budgetary_resources = budgetary_resources,
+              budgetary_obligations = budgetary_obligations,
+              budgetary_outlay = budgetary_outlay,
+              contracts_spending = contracts,
+              direct_payments_spending = direct_payments,
+              grants_spending = grants,
+              idvs_spending = idvs,
+              loans_spending = loans,
+              other_award_spending = other,
+              num_transactions = num_transactions) |>
+  mutate(award_total = rowSums(across(ends_with("_spending")), na.rm = TRUE),
+    award_share = award_total / budgetary_obligations,
+    nonaward_spend = budgetary_obligations - award_total,
+    percent_used = budgetary_obligations/budgetary_resources,
+    unused_budget = budgetary_resources - budgetary_obligations) }
+
+spend_data <- map(toptier_code, scrape_agency) |>
+  list_rbind()
+
+write.csv(spend_data, "spend_data.csv")
+
+agency_data <- tibble(agency = agency,
+                      agency_name = agency_name,
+                      agency_code = agency_code,
+                      toptier_code = toptier_code)
+
+clean_spend <- spend_data |>
+  left_join(agency_data) |>
+  mutate(year_plotting = make_date(year = year, month = 09, day = 30),
+         budgetary_resources = ifelse(budgetary_resources < 0, NA, budgetary_resources),
+         budget_group = cut_number(budgetary_resources, n = 5),
+         budget_group = case_when(budget_group == "[8.75e+05,2.19e+07]" ~ "$875k - $21.9mil",
+                                  budget_group == "(2.19e+07,1.04e+08]" ~ "$21.9mil - $104mil",
+                                  budget_group == "(1.04e+08,6.25e+08]" ~ "$104mil - $625mil",
+                                  budget_group == "(6.25e+08,4.22e+10]" ~ "$625mil - $42.2bil",
+                                  budget_group == "(4.22e+10,3.52e+12]" ~ "$42.2bil - $3.52tril")) |>
+  select(agency, agency_name, everything())
+
+write.csv(clean_spend, "clean_spend.csv")
+```
+
+```{r}
+big_spend <- clean_spend |>
+  group_by(agency) |>
+  summarize(mean_spend = mean(budgetary_obligations)) |>
+  slice_max(mean_spend, n = 5) |>
+  pull(agency)
+```
+
+```{r}
+clean_spend |> 
+  filter(agency %in% big_spend) |> 
+    mutate(budgetary_obligations_billions = budgetary_obligations/1000000000) |>
+  select(year_plotting, agency, budgetary_obligations_billions) |> 
+  pivot_wider(
+    names_from = agency, 
+    values_from = budgetary_obligations_billions
+  ) |> 
+  arrange(year_plotting) |> 
+  as.data.frame() |>
+  dygraph()
+```
+
+```{r}
+clean_spend |>
+  filter(year_plotting %in% c("2017-09-30", "2019-09-30", "2021-09-30", "2023-09-30")) |>
+  group_by(agency) |>
+  mutate(mean_spend = mean(budgetary_obligations, na.rm = TRUE),
+         mean_budget = mean(budgetary_resources, na.rm = TRUE),
+         mean_award_transaction_size = award_total/num_transactions,
+         budgetary_obligations_billions = budgetary_obligations/1000000000) |>
+  ggplot(aes(x = budgetary_resources, y = budgetary_obligations)) +
+  geom_abline(slope = 1) +
+  geom_point() +
+  facet_wrap(~ year) +
+  theme_minimal()
+```
+
+```{r}
+clean_spend |> 
+  filter(agency %in% big_spend, year == "2025") |> 
+  pivot_longer(ends_with("_spending"), names_to = "spending_category") |>
+  mutate(spending_category = str_to_title(str_remove(spending_category, "_.*")),
+         agency = rev(fct_reorder(agency, award_total))) |>
+  ggplot(aes(x = agency, y = value, fill = spending_category)) +
+  geom_col() +
+  theme_minimal() +
+  labs(y = "Total Award Spend",
+       x = "Agency",
+       fill = "Spending Category")
+```
+
+```{r}
+max_spend <- clean_spend |> 
+  filter(agency %in% big_spend, year == "2025-09-30") |>
+  slice_max(budgetary_obligations) |>
+  pull(budgetary_obligations)
+
+if(max_spend > 1500000000000){
+
+clean_spend |> 
+  filter(agency %in% big_spend, year == "2025-09-30") |> 
+  mutate(`non-award_spending` = nonaward_spend) |>
+  pivot_longer(ends_with("_spending"), names_to = "spending_category") |>
+  mutate(spending_category = str_to_title(str_replace(str_remove(spending_category, "_spending$"), "_", " ")),
+                  agency = fct_reorder(agency, award_total + nonaward_spend, .desc = TRUE),
+         value_trillions = value/1000000000000) |>
+  ggplot(aes(x = agency, y = value_trillions, fill = spending_category)) +
+  geom_col() +
+  theme_minimal() +
+  labs(y = "Total Spend (Trillions USD)",
+       x = "Agency",
+       fill = "Spending Category") +
+  scale_fill_discrete(palette = as.character(ggtrout_palette("greenback"))) 
+  } else {clean_spend |> 
+  filter(agency %in% big_spend, year == "2025-09-30") |> 
+  mutate(`non-award_spending` = nonaward_spend) |>
+  pivot_longer(ends_with("_spending"), names_to = "spending_category") |>
+  mutate(spending_category = str_to_title(str_replace(str_remove(spending_category, "_spending$"), "_", " ")),
+                  agency = fct_reorder(agency, award_total + nonaward_spend, .desc = TRUE)) |>
+  ggplot(aes(x = agency, y = value, fill = spending_category)) +
+  geom_col() +
+  theme_minimal() +
+  labs(y = "Total Spend (USD)",
+       x = "Agency",
+       fill = "Spending Category") +
+  scale_fill_discrete(palette = as.character(ggtrout_palette("greenback")))}
+```
+
+```{r}
+clean_spend |>
+  filter(percent_used > -1 & percent_used < 2) |>
+  mutate(budget_group = fct_relevel(budget_group, c("$42.2bil - $3.52tril", "$625mil - $42.2bil", "$104mil - $625mil", "$21.9mil - $104mil", "$875k - $21.9mil"))) |>
+  filter(year == "2025") |>
+  ggplot(aes(x = percent_used, y = fct_rev(budget_group), fill = budget_group)) +
+  geom_density_ridges(alpha = 0.5) +
+  geom_vline(xintercept = 1, color = "#E75480") +
+  geom_vline(xintercept = 0, color = "#98A869") +
+  theme_minimal() +
+  theme(axis.text.y = element_blank())
+
+ifelse(str_detect(input$bracket, "mil"), budgetary_resources/1000000, budgetary_resources/1000000000)
+ifelse(str_detect(input$bracket, "mil"), "Budgetary resouces (millions USD)", "Budgetary resources (trillions USD)")
+```
+```{r}
+color <- ggtrout_palette("rainbow2", n = 3)
+
+clean_spend |>
+  filter(percent_used > -1 & percent_used < 1.5, year == 2025) |>
+  filter(budget_group == "$104mil - $625mil") |>
+  ggplot(aes(x = budgetary_resources, y = budgetary_obligations, color = percent_used)) +
+  geom_point() +
+  geom_abline(slope = 1, color = "#E75480") +
+  scale_color_gradient2(
+    low = "cyan", 
+    mid = "grey", 
+    high = "magenta", 
+    midpoint = 1
+  ) +
+  theme_minimal() +
+  geom_label_repel(aes(label = agency))
+```
+
+
+
+```{r}
+clean_spend |>
+  filter(award_total > 0) |>
+  mutate(budget_group = cut_number(award_total, n = 5)) |>
+  ggplot(aes(x = log(num_transactions), y = budget_group, fill = budget_group)) +
+  geom_density_ridges(alpha = 0.5) +
+  theme_minimal()
+```

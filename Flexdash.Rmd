@@ -1,0 +1,274 @@
+---
+title: "Final Project FlexDashboard"
+output: flexdashboard::flex_dashboard
+runtime: shiny
+---
+
+```{r global, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+library(tidyverse)
+clean_spend <- read_csv("clean_spend.csv")
+library(dygraphs)
+library(ggtrout)
+library(scales)
+library(ggridges)
+library(rlang)
+library(ggrepel)
+library(gt)
+
+big_spend <- clean_spend |>
+  group_by(agency_name) |>
+  summarize(mean_spend = mean(budgetary_obligations)) |>
+  slice_max(mean_spend, n = 5) |>
+  pull(agency_name)
+
+big_4 <- clean_spend |>
+  group_by(agency_name) |>
+  summarize(mean_spend = mean(budgetary_obligations)) |>
+  slice_max(mean_spend, n = 4) |>
+  pull(agency_name)
+```
+
+About
+==========================
+
+Column {data-width = 200}
+-------------------------
+
+**Background Information**
+
+The United States of America has an annual federal budget in the trillions, and in recent years this spending has surpassed $10 trillion. 
+
+Column {data-width = 200}
+-------------------------
+
+**Agencies**
+
+See below for a table containing all agencies used in this dataset.
+
+```{r, echo = FALSE}
+clean_spend |>
+  mutate(`Agency Abbreviation` = agency,
+            `Agency Name` = agency_name) |>
+  select(`Agency Abbreviation`, `Agency Name`) |>
+  distinct() |>
+  gt()
+```
+
+
+
+
+Interagency Spend Comparison by Year
+==========================
+
+Inputs {.sidebar}
+-------------------------
+
+```{r, echo=FALSE}
+inputPanel(
+  selectInput(
+    inputId = "agencies",
+    label = "Agencies",
+    choices = clean_spend$agency_name,
+    selected = big_spend,
+    multiple = TRUE
+  )
+)
+```
+
+Column 
+-------------------------
+
+```{r echo = FALSE}
+renderDygraph({
+req(input$agencies)
+clean_spend |> 
+  filter(agency_name %in% input$agencies) |> 
+  mutate(budgetary_obligations_billions = budgetary_obligations/1000000000) |>
+  select(year_plotting, agency, budgetary_obligations_billions) |> 
+  pivot_wider(
+    names_from = agency, 
+    values_from = budgetary_obligations_billions
+  ) |> 
+  arrange(year_plotting) |> 
+  as.data.frame() |>
+  dygraph() |>
+  dyAxis("y", label = "Spend (Billions USD)")
+})
+```
+
+Interagency Spend Comparison by Year
+==========================
+
+```{r}
+clean_spend |>
+  group_by(year) |>
+  summarise(`Total Spending` = dollar(sum(budgetary_outlay, na.rm = TRUE)),
+            `Award Spending` = dollar(sum(award_total), na.rm = TRUE),
+            `Non-Award Spending` = dollar(sum(nonaward_spend, na.rm = TRUE)),
+            Transactions = comma(sum(num_transactions, na.rm = TRUE))) |>
+  gt()
+```
+
+
+Spending Breakdown by Agency
+==========================
+
+Inputs {.sidebar}
+-------------------------
+
+```{r, echo=FALSE}
+inputPanel(
+  selectInput(
+    inputId = "agencies2",
+    label = "Agencies",
+    choices = clean_spend$agency_name,
+    selected = big_4,
+    multiple = TRUE
+  ),
+  selectInput(
+    inputId = "year",
+    label = "Year",
+    choices = unique(clean_spend$year),
+    selected = "2025"
+  )
+)
+```
+
+Column 
+-------------------------
+
+
+```{r echo = FALSE}
+renderPlot({
+title <- str_c("Spending Breakdown By Agency (", input$year, ")")
+  
+max_spend <- clean_spend |> 
+  filter(agency_name %in% input$agencies2, year == input$year) |>
+  slice_max(budgetary_obligations) |>
+  pull(budgetary_obligations)
+  
+if(max_spend > 150000000000){
+
+clean_spend |> 
+  filter(agency_name %in% input$agencies2, year == input$year) |> 
+  mutate(`non-award_spending` = nonaward_spend) |>
+  pivot_longer(ends_with("_spending"), names_to = "spending_category") |>
+  mutate(spending_category = str_to_title(str_replace(str_remove(spending_category, "_spending$"), "_", " ")),
+                  agency = fct_reorder(agency, award_total + nonaward_spend, .desc = TRUE),
+         value_trillions = value/1000000000000) |>
+  ggplot(aes(x = agency, y = value_trillions, fill = spending_category)) +
+  geom_col() +
+  theme_minimal() +
+  labs(y = "Total Spend (Trillions USD)",
+       x = "Agency",
+       fill = "Spending Category",
+       title = title) +
+  scale_fill_discrete(palette = as.character(ggtrout_palette("rainbow3"))) 
+  } else {clean_spend |> 
+  filter(agency_name %in% input$agencies2, year == input$year) |> 
+  mutate(`non-award_spending` = nonaward_spend) |>
+  pivot_longer(ends_with("_spending"), names_to = "spending_category") |>
+  mutate(spending_category = str_to_title(str_replace(str_remove(spending_category, "_spending$"), "_", " ")),
+                  agency = fct_reorder(agency, award_total + nonaward_spend, .desc = TRUE)) |>
+  ggplot(aes(x = agency, y = value, fill = spending_category)) +
+  geom_col() +
+  theme_minimal() +
+  labs(y = "Total Spend (USD)",
+       x = "Agency",
+       fill = "Spending Category",
+       title = title) +
+  scale_fill_discrete(palette = as.character(ggtrout_palette("rainbow3"))) +
+  scale_y_continuous(labels = label_dollar())}
+})
+```
+
+Percent Utilization by Year
+==========================
+
+Inputs {.sidebar}
+-------------------------
+
+```{r, echo=FALSE}
+bracket_levels <- c("$42.2bil - $3.52tril", "$625mil - $42.2bil", "$104mil - $625mil", "$21.9mil - $104mil", "$875k - $21.9mil")
+
+inputPanel(
+    selectInput(
+    inputId = "year2",
+    label = "Year",
+    choices = unique(clean_spend$year),
+    selected = "2025"
+  ),
+  selectInput(
+    inputId = "bracket",
+    label = "Budget Group",
+    choices = bracket_levels,
+    selected = "$104mil - $625mil"
+  )
+)
+```
+
+Column
+-------------------------
+
+```{r, echo=FALSE}
+renderPlot({
+  title <- str_c("Distribution of Percent Utilization by Budget Group in ", input$year2)
+  
+  clean_spend |>
+  filter(percent_used > -1 & percent_used < 1.5) |>
+  mutate(budget_group = fct_relevel(budget_group, c("$42.2bil - $3.52tril", "$625mil - $42.2bil", "$104mil - $625mil", "$21.9mil - $104mil", "$875k - $21.9mil"))) |>
+  filter(year == input$year2) |>
+  ggplot(aes(x = percent_used, y = fct_rev(budget_group), fill = budget_group)) +
+  geom_density_ridges(alpha = 0.7) +
+  geom_vline(xintercept = 1, color = "#E75480") +
+  geom_vline(xintercept = 0, color = "#98A869") +
+  theme_minimal() +
+  scale_fill_discrete(palette = ggtrout_palettes$brook3[[1]][4:8]) +
+  theme(axis.text.y = element_blank()) +
+  labs(x = "Percent Utilization",
+       y = "Budget Group",
+       fill = "Budget group",
+       caption = "Data excluding agencies with percent utilization below -100% or above 150%",
+       title = title) +
+    scale_x_continuous(labels = label_percent())
+})
+
+renderPlot({
+  title <-str_c("Resources vs. Obligations (Spend) for Agencies With Budgets ", input$bracket, " in ", input$year2)
+  
+
+rescale = function(var){  
+  if (str_detect(input$bracket, "bil")) {
+  {{ var }}/1000000000
+} else {
+  {{ var }}/1000000
+} }
+  
+  clean_spend |>
+  filter(percent_used > -1 & percent_used < 1.5, 
+         year == input$year2,
+         budget_group == input$bracket) |>
+  mutate(resources_scaled = rescale(budgetary_resources),
+         obligations_scaled = rescale(budgetary_obligations)) |>
+  ggplot(aes(x = resources_scaled, y = obligations_scaled, color = percent_used)) +
+  geom_point() +
+  geom_abline(slope = 1, color = ggtrout_palettes$brook3[[1]][6]) +
+  scale_color_gradient2(
+    low = ggtrout_palettes$brook3[[1]][8], 
+    mid = ggtrout_palettes$brook3[[1]][6], 
+    high = ggtrout_palettes$brook3[[1]][5], 
+    midpoint = 1
+  ) +
+  theme_minimal() +
+  geom_label_repel(aes(label = agency)) +
+  labs(x = if(str_detect(input$bracket, "bil")){"Budgetary resources (billions USD)" }
+              else{"Budgetary resources (millions USD)"},
+       y = if(str_detect(input$bracket, "bil")){"Budgetary obligations (billions USD)"}
+            else{"Budgetary obligations (millions USD)"},
+       caption = "Data excluding agencies with percent utilization below -100% or above 150%",
+       color = "Percent Utilization",
+       title = title)
+})
+```
+
