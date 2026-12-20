@@ -46,7 +46,7 @@ Column {data-width=295}
 
 The United States of America has an annual federal budget in the trillions, and in recent years this spending has surpassed $10 trillion. This spending is broken up among 111 federal agencies. Some are widely known, like the Departemnt of Defense or the FDIC, but there are also many, many smaller federal agencies that are included in the federal budget, like the Commission for the Preservation of America's Heritage Abroad or the Japan-United States Friendship Commission. Data on the federal spending of the US is publicly available through the [USA Spending API](https://api.usaspending.gov/), where the data for this project was sourced from.
 
-The goal fo this project is to create an interactive way to explore the spending trends and habits of various federal agencies to foster a greater understanding of federal spending.
+The goal for this project is to create an interactive way to explore the spending trends and habits of various federal agencies to foster a greater understanding of federal spending.
 
 As seen below, federal spending as been trending upward for the past 10 years. This spending is broken up into two categories: award and non-award spending. Award spending represents money that goes directly to non-government recipients, while non-award spending includes internal government operations, salaries, and non-award payments like interest.
 
@@ -61,7 +61,7 @@ clean_spend |>
   gt() #make table pretty, scrollable
 ```
 
-As you can see, award and non-award spending tend to make up about equal parts of the total federal spending. This is typically not the case, however, for individual agencies, as you can explore [here](#spending-breakdown-by-agency). The number of transactions referenced in the above table is the total number of award trsnactions and does not include transactions classified as non-award spending. Spending can also be viewed in one of two ways: budgetary obligations and budgetary outlay. Budgetary obligations are committed funds and are laid out in contract signings, grant awards, or hiring an employee. Budgetary obligations, however, are actual concrete money transfers. These are electronic transfers, checks, and cash only. The table above details budgetary obligations over the last 10 years, and this is the metric this project will focus on as it is how award categories are tracked and is a better snapshot of long-term government spending.
+As you can see, award and non-award spending tend to make up about equal parts of the total federal spending. This is typically not the case, however, for individual agencies, as you can explore [here](#spending-breakdown-by-agency). The number of transactions referenced in the above table is the total number of award transactions and does not include transactions classified as non-award spending. Spending can also be viewed in one of two ways: budgetary obligations and budgetary outlay. Budgetary obligations are committed funds and are laid out in contract signings, grant awards, or hiring an employee. Budgetary obligations, however, are actual concrete money transfers. These are electronic transfers, checks, and cash only. The table above details budgetary obligations over the last 10 years, and this is the metric this project will focus on as it is how award categories are tracked and is a better snapshot of long-term government spending.
 
 
 Find code for this project [here](https://github.com/mckelveymcd/SDS264FinalProject)
