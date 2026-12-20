@@ -269,6 +269,7 @@ inputPanel(
 Column
 -------------------------
 
+### Percent Utilization By Year Plot 1 {.no-title}
 ```{r, echo=FALSE}
 renderPlot({
   title <- str_c("Distribution of Percent Utilization by Budget Group in ", input$year2)
@@ -291,7 +292,10 @@ renderPlot({
        title = title) +
     scale_x_continuous(labels = label_percent())
 })
+```
 
+### Percent Utilization By Year Plot 2 {.no-title}
+```{r, echo=FALSE}
 renderPlot({
   title <-str_c("Resources vs. Obligations (Spend) for Agencies With Budgets ", input$bracket, " in ", input$year2)
   
