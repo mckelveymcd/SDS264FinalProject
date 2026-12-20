@@ -212,7 +212,29 @@ Spending can be broken into award and nonaward spending, but award spending can 
 * Indefinite Delivery Vehicles (IDVs): Umbrella contracts that give terms and pricing for future orders when exact details are undetermined.
 * Loans: Both direct and guaranteed/insured loans, including federal student loans, SBA, and FHA loans.
 
-See above to explore these categories by agency. The percentage of spending that falls into each category can be clearly tied to the agencys function. While the treasury spend essentially all of its funds on non-award expenditures (interest on the national debt), the social security administration spends it's funds almost exclusively on direct payments.
+See above to explore these categories by agency. The percentage of spending that falls into each category can be clearly tied to the agency's function. While the treasury spend essentially all of its funds on non-award expenditures (interest on the national debt), the social security administration spends it's funds almost exclusively on direct payments. The plot above shows the magnitude of spending, while the plot below is focused solely on percentage of spend.
+
+```{r echo = FALSE}
+renderPlot({
+title <- str_c("Spending Breakdown By Agency (", input$year, ")")
+
+clean_spend |> 
+  filter(agency_name %in% input$agencies2, year == input$year) |> 
+  mutate(`non-award_spending` = nonaward_spend) |>
+  pivot_longer(ends_with("_spending"), names_to = "spending_category") |>
+  mutate(spending_category = str_to_title(str_replace(str_remove(spending_category, "_spending$"), "_", " ")),
+                  agency = fct_reorder(agency, award_total + nonaward_spend, .desc = TRUE),
+         value_trillions = value/1000000000000) |>
+  ggplot(aes(x = agency, y = value_trillions, fill = spending_category)) +
+  geom_col(pos = "fill") +
+  theme_minimal() +
+  labs(y = "Percentage of Spend",
+       x = "Agency",
+       fill = "Spending Category",
+       title = title) +
+  scale_fill_discrete(palette = as.character(ggtrout_palette("rainbow3"))) 
+})
+```
 
 Percent Utilization by Year
 ==========================
