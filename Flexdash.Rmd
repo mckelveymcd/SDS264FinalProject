@@ -44,24 +44,24 @@ Column {data-width=295}
 
 ### Background Information
 
-The United States of America has an annual federal budget in the trillions, and in recent years this spending has surpassed $10 trillion. This spending is broken up among 111 federal agencies. Some are widely known, like the Departemnt of Defense or the FDIC, but there are also many, many smaller federal agencies that are included in the federal budget, like the Commission for the Preservation of America's Heritage Abroad or the Japan-United States Friendship Commission. Data on the federal spending of the US is publicly available through the [USA Spending API](https://api.usaspending.gov/), where the data for this project was sourced from.
+The United States of America has an annual federal budget in the trillions, and in recent years this spending has surpassed $10 trillion. This spending is broken up among 111 federal agencies. Some are widely known, like the Department of Defense or the FDIC, but there are also many, many smaller federal agencies that are included in the federal budget, like the Commission for the Preservation of America's Heritage Abroad or the Japan-United States Friendship Commission. Data on the federal spending of the US is publicly available through the [USA Spending API](https://api.usaspending.gov/), where the data for this project was sourced from.
 
 The goal for this project is to create an interactive way to explore the spending trends and habits of various federal agencies to foster a greater understanding of federal spending.
 
-As seen below, federal spending as been trending upward for the past 10 years. This spending is broken up into two categories: award and non-award spending. Award spending represents money that goes directly to non-government recipients, while non-award spending includes internal government operations, salaries, and non-award payments like interest.
+As seen below, federal spending has been trending upward for the past 10 years. This spending is broken up into two categories: award and non-award spending. Award spending represents money that goes directly to non-government recipients, while non-award spending includes internal government operations, salaries, and non-award payments like interest.
 
 ```{r, echo = FALSE}
 clean_spend |>
   mutate(Year = year) |>
   group_by(Year) |>
   summarise(`Total Spending` = dollar(sum(budgetary_obligations, na.rm = TRUE)),
-            `Award Spending` = dollar(sum(award_total), na.rm = TRUE),
+            `Award Spending` = dollar(sum(award_total, na.rm = TRUE)),
             `Non-Award Spending` = dollar(sum(nonaward_spend, na.rm = TRUE)),
             Transactions = comma(sum(num_transactions, na.rm = TRUE))) |>
   gt() #make table pretty, scrollable
 ```
 
-As you can see, award and non-award spending tend to make up about equal parts of the total federal spending. This is typically not the case, however, for individual agencies, as you can explore [here](#spending-breakdown-by-agency). The number of transactions referenced in the above table is the total number of award transactions and does not include transactions classified as non-award spending. Spending can also be viewed in one of two ways: budgetary obligations and budgetary outlay. Budgetary obligations are committed funds and are laid out in contract signings, grant awards, or hiring an employee. Budgetary obligations, however, are actual concrete money transfers. These are electronic transfers, checks, and cash only. The table above details budgetary obligations over the last 10 years, and this is the metric this project will focus on as it is how award categories are tracked and is a better snapshot of long-term government spending.
+As you can see, award and non-award spending tend to make up about equal parts of the total federal spending. This is typically not the case, however, for individual agencies, as you can explore [here](#spending-breakdown-by-agency). The number of transactions referenced in the above table is the total number of award transactions and does not include transactions classified as non-award spending. Spending can also be viewed in one of two ways: budgetary obligations and budgetary outlay. Budgetary obligations are committed funds and are laid out in contract signings, grant awards, or hiring an employee. Budgetary outlays, however, are actual concrete money transfers. These are electronic transfers, checks, and cash only. The table above details budgetary obligations over the last 10 years, and this is the metric this project will focus on as it is how award categories are tracked and is a better snapshot of long-term government spending.
 
 
 Find code for this project [here](https://github.com/mckelveymcd/SDS264FinalProject)
@@ -86,6 +86,13 @@ clean_spend |>
     container.overflow.y = "auto") #table setting so not incredibly (111 rows) long
 ```
 
+### Conclusions
+
+* **Federal spending is up over the past decade.** This can be seen in the table on this page, and [this tab](#interagency-spend-comparison-by-year) shows most agencies following this trend, with a few notable exceptions like the Federal Election Comission.
+
+* **Agency spending distribution is closely tied to agency purpose.** Internally-focused agencies like the Treasury put nearly all of their funds into non-award spending (largely interest on the national debt), while others like the Social Security Administration spend almost entirely on direct payments. Award and non-award spending are roughly equal overall because agencies like these sit at opposite extremes.
+
+* **Most agencies stay on-budget.** As seen in [this tab](#percent-utilization-by-year), in most years the distribution of percent utilization peaks near 90%, and over the 10 years for which we have data, only 16 agencies ever have percent utilizations abover 100%.
 
 Interagency Spend Comparison by Year
 ==========================
@@ -99,7 +106,7 @@ inputPanel(
   selectInput(
     inputId = "agencies",
     label = "Agencies",
-    choices = clean_spend$agency_name,
+    choices = unique(clean_spend$agency_name),
     selected = big_spend,
     multiple = TRUE
   )
@@ -142,7 +149,7 @@ inputPanel(
   selectInput(
     inputId = "agencies2",
     label = "Agencies",
-    choices = clean_spend$agency_name,
+    choices = unique(clean_spend$agency_name),
     selected = big_4,
     multiple = TRUE
   ),
@@ -214,7 +221,7 @@ Spending can be broken into award and non-award spending, but award spending can
 * Indefinite Delivery Vehicles (IDVs): Umbrella contracts that give terms and pricing for future orders when exact details are undetermined.
 * Loans: Both direct and guaranteed/insured loans, including federal student loans, SBA, and FHA loans.
 
-See above to explore these categories by agency. The percentage of spending that falls into each category can be clearly tied to the agency's function. While the treasury spend essentially all of its funds on non-award expenditures (interest on the national debt), the social security administration spends it's funds almost exclusively on direct payments. The plot above shows the magnitude of spending, while the plot below is focused solely on percentage of spend. Negative spending is excluded from the below plot, so it is focused solely on positive outflows from the agency.
+See above to explore these categories by agency. The percentage of spending that falls into each category can be clearly tied to the agency's function. While the treasury spends essentially all of its funds on non-award expenditures (interest on the national debt), the social security administration spends its funds almost exclusively on direct payments. The plot above shows the magnitude of spending, while the plot below is focused solely on percentage of spend. Negative spending is excluded from the below plot, so it is focused solely on positive outflows from the agency.
 
 ### Spending Breakdown by Agency Plot 2 {.no-title}
 
@@ -230,7 +237,7 @@ clean_spend |>
          spending_category = str_to_title(str_replace(str_remove(spending_category, "_spending$"), "_", " ")),
          agency = fct_reorder(agency, award_total + nonaward_spend, .desc = TRUE)) |>
   ggplot(aes(x = agency, y = value, fill = spending_category)) +
-  geom_col(pos = "fill") +
+  geom_col(position = "fill") +
   theme_minimal() + 
   scale_y_continuous(labels = percent_format()) + #make y-axis labels percentages
   labs(y = "Percentage of Spend",
