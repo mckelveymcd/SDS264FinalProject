@@ -5,7 +5,7 @@ account: mcdani5
 server: rconnect.stolaf.edu
 hostUrl: https://rconnect.stolaf.edu/__api__
 appId: 1617
-bundleId:
+bundleId: 5018
 url: https://rconnect.stolaf.edu/content/ac0e66d2-836e-4441-ad3c-c77450bbb0c1/
 version: 1
 asMultiple: FALSE

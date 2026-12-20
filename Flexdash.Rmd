@@ -58,7 +58,7 @@ clean_spend |>
             `Award Spending` = dollar(sum(award_total), na.rm = TRUE),
             `Non-Award Spending` = dollar(sum(nonaward_spend, na.rm = TRUE)),
             Transactions = comma(sum(num_transactions, na.rm = TRUE))) |>
-  gt()
+  gt() #make table pretty, scrollable
 ```
 
 As you can see, award and non-award spending tend to make up about equal parts of the total federal spending. This is typically not the case, however, for individual agencies, as you can explore [here](#spending-breakdown-by-agency). The number of transactions referenced in the above table is the total number of award trsnactions and does not include transactions classified as non-award spending. Spending can also be viewed in one of two ways: budgetary obligations and budgetary outlay. Budgetary obligations are committed funds and are laid out in contract signings, grant awards, or hiring an employee. Budgetary obligations, however, are actual concrete money transfers. These are electronic transfers, checks, and cash only. The table above details budgetary obligations over the last 10 years, and this is the metric this project will focus on as it is how award categories are tracked and is a better snapshot of long-term government spending.
@@ -73,16 +73,17 @@ Column {data-width=150}
 
 See below for a table containing all agencies used in this dataset. These are mostly referred to by their abbreviations in plots to conserve space and improve readability, so reference this table to find full agency names.
 
+### Agencies Table {.no-title}
 ```{r, echo = FALSE}
 clean_spend |>
-  mutate(`Agency Abbreviation` = agency,
+  rename(`Agency Abbreviation` = agency,
             `Agency Name` = agency_name) |>
   select(`Agency Abbreviation`, `Agency Name`) |>
   distinct() |>
   gt() |>
   tab_options(table.width = pct(95),
-    container.height = px(450),
-    container.overflow.y = "auto")
+    container.height = pct(100),
+    container.overflow.y = "auto") #table setting so not incredibly (111 rows) long
 ```
 
 
@@ -107,7 +108,7 @@ inputPanel(
 
 Column 
 -------------------------
-
+### Interagency Spend Comparison By Year Plot {.no-title}
 ```{r echo = FALSE}
 renderDygraph({
 req(input$agencies)
@@ -157,7 +158,7 @@ inputPanel(
 Column 
 -------------------------
 
-
+### Spending Breakdown by Agency Plot 1 {.no-title}
 ```{r echo = FALSE}
 renderPlot({
 title <- str_c("Spending Breakdown By Agency (", input$year, ")")
@@ -165,9 +166,9 @@ title <- str_c("Spending Breakdown By Agency (", input$year, ")")
 max_spend <- clean_spend |> 
   filter(agency_name %in% input$agencies2, year == input$year) |>
   slice_max(budgetary_obligations) |>
-  pull(budgetary_obligations)
+  pull(budgetary_obligations) #calculate the agency with the largest spend of those selected
   
-if(max_spend > 150000000000){
+if(max_spend > 150000000000){ #so that y-axis scaling will auto-adjust to be the most readable possible
 
 clean_spend |> 
   filter(agency_name %in% input$agencies2, year == input$year) |> 
@@ -175,7 +176,7 @@ clean_spend |>
   pivot_longer(ends_with("_spending"), names_to = "spending_category") |>
   mutate(spending_category = str_to_title(str_replace(str_remove(spending_category, "_spending$"), "_", " ")),
                   agency = fct_reorder(agency, award_total + nonaward_spend, .desc = TRUE),
-         value_trillions = value/1000000000000) |>
+         value_trillions = value/1000000000000) |> #plot in trillions if agency with highest spend is > 150bil
   ggplot(aes(x = agency, y = value_trillions, fill = spending_category)) +
   geom_col() +
   theme_minimal() +
@@ -184,7 +185,7 @@ clean_spend |>
        fill = "Spending Category",
        title = title) +
   scale_fill_discrete(palette = as.character(ggtrout_palette("rainbow3"))) 
-  } else {clean_spend |> 
+  } else {clean_spend |>  #else plot normal dollar amounts
   filter(agency_name %in% input$agencies2, year == input$year) |> 
   mutate(`non-award_spending` = nonaward_spend) |>
   pivot_longer(ends_with("_spending"), names_to = "spending_category") |>
@@ -198,13 +199,14 @@ clean_spend |>
        fill = "Spending Category",
        title = title) +
   scale_fill_discrete(palette = as.character(ggtrout_palette("rainbow3"))) +
-  scale_y_continuous(labels = label_dollar())}
+  scale_y_continuous(labels = label_dollar()) + #y-axis dollar formatting
+  theme(axis.text.y = element_text(angle = 90, hjust = 0.5, vjust = 0.5))}  #y-axis labels lay flat
 })
 ```
 
 ### Spending Breakdown by Agency {.no-title}
 
-Spending can be broken into award and nonaward spending, but award spending can also be broken down into 5 subcategories: 
+Spending can be broken into award and non-award spending, but award spending can also be broken down into 5 subcategories: 
 
 * Contracts: Binding purchase agreements from private entities.
 * Direct Payments: Money transferred from the government directly to an individual or organization (like medicare, social security, and subsidies)
@@ -212,7 +214,9 @@ Spending can be broken into award and nonaward spending, but award spending can 
 * Indefinite Delivery Vehicles (IDVs): Umbrella contracts that give terms and pricing for future orders when exact details are undetermined.
 * Loans: Both direct and guaranteed/insured loans, including federal student loans, SBA, and FHA loans.
 
-See above to explore these categories by agency. The percentage of spending that falls into each category can be clearly tied to the agency's function. While the treasury spend essentially all of its funds on non-award expenditures (interest on the national debt), the social security administration spends it's funds almost exclusively on direct payments. The plot above shows the magnitude of spending, while the plot below is focused solely on percentage of spend.
+See above to explore these categories by agency. The percentage of spending that falls into each category can be clearly tied to the agency's function. While the treasury spend essentially all of its funds on non-award expenditures (interest on the national debt), the social security administration spends it's funds almost exclusively on direct payments. The plot above shows the magnitude of spending, while the plot below is focused solely on percentage of spend. Negative spending is excluded from the below plot, so it is focused solely on positive outflows from the agency.
+
+### Spending Breakdown by Agency Plot 2 {.no-title}
 
 ```{r echo = FALSE}
 renderPlot({
@@ -222,17 +226,18 @@ clean_spend |>
   filter(agency_name %in% input$agencies2, year == input$year) |> 
   mutate(`non-award_spending` = nonaward_spend) |>
   pivot_longer(ends_with("_spending"), names_to = "spending_category") |>
-  mutate(spending_category = str_to_title(str_replace(str_remove(spending_category, "_spending$"), "_", " ")),
-                  agency = fct_reorder(agency, award_total + nonaward_spend, .desc = TRUE),
-         value_trillions = value/1000000000000) |>
-  ggplot(aes(x = agency, y = value_trillions, fill = spending_category)) +
+  mutate(value = ifelse(value < 0, 0, value), #collapse negative spend
+         spending_category = str_to_title(str_replace(str_remove(spending_category, "_spending$"), "_", " ")),
+         agency = fct_reorder(agency, award_total + nonaward_spend, .desc = TRUE)) |>
+  ggplot(aes(x = agency, y = value, fill = spending_category)) +
   geom_col(pos = "fill") +
-  theme_minimal() +
+  theme_minimal() + 
+  scale_y_continuous(labels = percent_format()) + #make y-axis labels percentages
   labs(y = "Percentage of Spend",
        x = "Agency",
        fill = "Spending Category",
        title = title) +
-  scale_fill_discrete(palette = as.character(ggtrout_palette("rainbow3"))) 
+  scale_fill_discrete(palette = as.character(ggtrout_palette("rainbow3")))
 })
 ```
 
@@ -243,7 +248,7 @@ Inputs {.sidebar}
 -------------------------
 
 ```{r, echo=FALSE}
-bracket_levels <- c("$42.2bil - $3.52tril", "$625mil - $42.2bil", "$104mil - $625mil", "$21.9mil - $104mil", "$875k - $21.9mil")
+bracket_levels <- c("$42.2bil - $3.52tril", "$625mil - $42.2bil", "$104mil - $625mil", "$21.9mil - $104mil", "$875k - $21.9mil") #for some reason just unique(clean_spend$budget_group) doesn't work? but this does!
 
 inputPanel(
     selectInput(
@@ -256,7 +261,7 @@ inputPanel(
     inputId = "bracket",
     label = "Budget Group",
     choices = bracket_levels,
-    selected = "$104mil - $625mil"
+    selected = "$104mil - $625mil" #this group is just the prettiest and most interesting to look at
   )
 )
 ```
@@ -269,15 +274,15 @@ renderPlot({
   title <- str_c("Distribution of Percent Utilization by Budget Group in ", input$year2)
   
   clean_spend |>
-  filter(percent_used > -1 & percent_used < 1.5) |>
+  filter(percent_used > -1 & percent_used < 1.5) |> #filtering outliers
   mutate(budget_group = fct_relevel(budget_group, c("$42.2bil - $3.52tril", "$625mil - $42.2bil", "$104mil - $625mil", "$21.9mil - $104mil", "$875k - $21.9mil"))) |>
   filter(year == input$year2) |>
   ggplot(aes(x = percent_used, y = fct_rev(budget_group), fill = budget_group)) +
   geom_density_ridges(alpha = 0.7) +
-  geom_vline(xintercept = 1, color = "#E75480") +
-  geom_vline(xintercept = 0, color = "#98A869") +
+  geom_vline(xintercept = 1, color = "#E75480") + #line for 100% utilization
+  geom_vline(xintercept = 0, color = "#98A869") + #line for 0% utilization
   theme_minimal() +
-  scale_fill_discrete(palette = ggtrout_palettes$brook3[[1]][4:8]) +
+  scale_fill_discrete(palette = ggtrout_palettes$brook3[[1]][4:8]) + #brook palette, last 5 colors
   theme(axis.text.y = element_blank()) +
   labs(x = "Percent Utilization",
        y = "Budget Group",
@@ -292,31 +297,31 @@ renderPlot({
   
 
 rescale = function(var){  
-  if (str_detect(input$bracket, "bil")) {
+  if (str_detect(input$bracket, "bil")) { #for two largest budget groups, rescale spend and budget to billions
   {{ var }}/1000000000
 } else {
-  {{ var }}/1000000
+  {{ var }}/1000000 #else rescale to millions, both for readability
 } }
   
   clean_spend |>
   filter(percent_used > -1 & percent_used < 1.5, 
          year == input$year2,
          budget_group == input$bracket) |>
-  mutate(resources_scaled = rescale(budgetary_resources),
+  mutate(resources_scaled = rescale(budgetary_resources), #use rescale function from above
          obligations_scaled = rescale(budgetary_obligations)) |>
   ggplot(aes(x = resources_scaled, y = obligations_scaled, color = percent_used)) +
   geom_point() +
-  geom_abline(slope = 1, color = ggtrout_palettes$brook3[[1]][6]) +
+  geom_abline(slope = 1, color = ggtrout_palettes$brook3[[1]][6]) + #make line same color as 100% utilization points
   scale_color_gradient2(
     low = ggtrout_palettes$brook3[[1]][8], 
     mid = ggtrout_palettes$brook3[[1]][6], 
-    high = ggtrout_palettes$brook3[[1]][5], 
+    high = ggtrout_palettes$brook3[[1]][5], #manual gradient coloring for points
     midpoint = 1
   ) +
   theme_minimal() +
   geom_label_repel(aes(label = agency)) +
   labs(x = if(str_detect(input$bracket, "bil")){"Budgetary resources (billions USD)" }
-              else{"Budgetary resources (millions USD)"},
+              else{"Budgetary resources (millions USD)"}, #change label based on budget rescaling value (definitely a better way to do this hut I don't know it)
        y = if(str_detect(input$bracket, "bil")){"Budgetary obligations (billions USD)"}
             else{"Budgetary obligations (millions USD)"},
        caption = "Data excluding agencies with percent utilization below -100% or above 150%",

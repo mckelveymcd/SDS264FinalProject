@@ -19,7 +19,7 @@ library(ggrepel)
 
 url1 <- "https://api.usaspending.gov/api/v2/references/toptier_agencies/"
 
-agency_list_url <- GET(url1)
+agency_list_url <- GET(url1) 
 agency_list_details <- content(agency_list_url, "parsed")
 agency <- character(111)
 agency_name <- character(111)
@@ -27,7 +27,7 @@ agency_code <- double(111)
 toptier_code <- character(111)
 
 for(i in 1:111) {
-  agency[i] = agency_list_details[[1]][[i]]$abbreviation
+  agency[i] = agency_list_details[[1]][[i]]$abbreviation #get agency abbrev.
   agency_name[i] = agency_list_details[[1]][[i]]$agency_name
   agency_code[i] = agency_list_details[[1]][[i]]$agency_id 
   toptier_code[i] = agency_list_details[[1]][[i]]$toptier_code}
@@ -40,14 +40,14 @@ url2 <- str_c("https://api.usaspending.gov/api/v2/agency/", toptier_code, "/budg
 resources_url <- GET(url2)
 resources_detail <- content(resources_url, "parsed")
 
-year <- double(length(resources_detail[[2]])-1)
+year <- double(length(resources_detail[[2]])-1) #making one shorter because last year in API pull is 2027, irrelevant to our data
 budgetary_resources <- double(length(resources_detail[[2]])-1)
 budgetary_obligations <- double(length(resources_detail[[2]])-1)
 budgetary_outlay <- double(length(resources_detail[[2]])-1)
 
-for(i in 2:length(resources_detail[[2]])){
+for(i in 2:length(resources_detail[[2]])){ #excluding 2027 from data
   year[i-1] <- resources_detail[[2]][[i]]$fiscal_year
-  budgetary_resources[i-1] <- resources_detail[[2]][[i]]$agency_budgetary_resources %||% NA_real_
+  budgetary_resources[i-1] <- resources_detail[[2]][[i]]$agency_budgetary_resources %||% NA_real_ #assigns NA values when missing
   budgetary_obligations[i-1] <- resources_detail[[2]][[i]]$agency_total_obligated %||% NA_real_
   budgetary_outlay[i-1] <- resources_detail[[2]][[i]]$agency_total_outlay %||% NA_real_
 }
@@ -95,7 +95,7 @@ tbl <- tibble(toptier_code = toptier_code,
               loans_spending = loans,
               other_award_spending = other,
               num_transactions = num_transactions) |>
-  mutate(award_total = rowSums(across(ends_with("_spending")), na.rm = TRUE),
+  mutate(award_total = rowSums(across(ends_with("_spending")), na.rm = TRUE), #adds all award spending categories
     award_share = award_total / budgetary_obligations,
     nonaward_spend = budgetary_obligations - award_total,
     percent_used = budgetary_obligations/budgetary_resources,
@@ -113,15 +113,15 @@ agency_data <- tibble(agency = agency,
 
 clean_spend <- spend_data |>
   left_join(agency_data) |>
-  mutate(year_plotting = make_date(year = year, month = 09, day = 30),
+  mutate(year_plotting = make_date(year = year, month = 09, day = 30), #for dygraph, 09-30 because last day of fiscal year
          budgetary_resources = ifelse(budgetary_resources < 0, NA, budgetary_resources),
-         budget_group = cut_number(budgetary_resources, n = 5),
+         budget_group = cut_number(budgetary_resources, n = 5), #creating groups for percent utilization tab
          budget_group = case_when(budget_group == "[8.75e+05,2.19e+07]" ~ "$875k - $21.9mil",
                                   budget_group == "(2.19e+07,1.04e+08]" ~ "$21.9mil - $104mil",
                                   budget_group == "(1.04e+08,6.25e+08]" ~ "$104mil - $625mil",
                                   budget_group == "(6.25e+08,4.22e+10]" ~ "$625mil - $42.2bil",
                                   budget_group == "(4.22e+10,3.52e+12]" ~ "$42.2bil - $3.52tril")) |>
-  select(agency, agency_name, everything())
+  select(agency, agency_name, everything()) #move agency and agency name to front of tibble
 
 write.csv(clean_spend, "clean_spend.csv")
 ```
@@ -133,7 +133,7 @@ big_spend <- clean_spend |>
   group_by(agency) |>
   summarize(mean_spend = mean(budgetary_obligations)) |>
   slice_max(mean_spend, n = 5) |>
-  pull(agency)
+  pull(agency) #take only agency column, as vector
 ```
 
 ```{r}
@@ -142,15 +142,17 @@ clean_spend |>
     mutate(budgetary_obligations_billions = budgetary_obligations/1000000000) |>
   select(year_plotting, agency, budgetary_obligations_billions) |> 
   pivot_wider(
-    names_from = agency, 
+    names_from = agency, #need for dygraph
     values_from = budgetary_obligations_billions
   ) |> 
-  arrange(year_plotting) |> 
   as.data.frame() |>
+  arrange(year_plotting) |> 
   dygraph()
 ```
 
 ```{r}
+#exploratory, not included in final
+
 clean_spend |>
   filter(year_plotting %in% c("2017-09-30", "2019-09-30", "2021-09-30", "2023-09-30")) |>
   group_by(agency) |>
@@ -166,13 +168,15 @@ clean_spend |>
 ```
 
 ```{r}
+#exploratory, refined in flexdash tab spending breakdown by agency and below
+
 clean_spend |> 
   filter(agency %in% big_spend, year == "2025") |> 
-  pivot_longer(ends_with("_spending"), names_to = "spending_category") |>
+  pivot_longer(ends_with("_spending"), names_to = "spending_category") |> #pivoting longer to make stacked bar plot
   mutate(spending_category = str_to_title(str_remove(spending_category, "_.*")),
          agency = rev(fct_reorder(agency, award_total))) |>
   ggplot(aes(x = agency, y = value, fill = spending_category)) +
-  geom_col() +
+  geom_col(pos = "stack") +
   theme_minimal() +
   labs(y = "Total Award Spend",
        x = "Agency",
@@ -180,6 +184,8 @@ clean_spend |>
 ```
 
 ```{r}
+#refined in sctual flexdash, commented there as well
+
 max_spend <- clean_spend |> 
   filter(agency %in% big_spend, year == "2025-09-30") |>
   slice_max(budgetary_obligations) |>
@@ -217,6 +223,8 @@ clean_spend |>
 ```
 
 ```{r}
+#refined and commented in flexdash tab 3
+
 clean_spend |>
   filter(percent_used > -1 & percent_used < 2) |>
   mutate(budget_group = fct_relevel(budget_group, c("$42.2bil - $3.52tril", "$625mil - $42.2bil", "$104mil - $625mil", "$21.9mil - $104mil", "$875k - $21.9mil"))) |>
@@ -232,6 +240,8 @@ ifelse(str_detect(input$bracket, "mil"), budgetary_resources/1000000, budgetary_
 ifelse(str_detect(input$bracket, "mil"), "Budgetary resouces (millions USD)", "Budgetary resources (trillions USD)")
 ```
 ```{r}
+#refined and commented in flexdash tab 3
+
 color <- ggtrout_palette("rainbow2", n = 3)
 
 clean_spend |>
@@ -252,6 +262,8 @@ clean_spend |>
 
 
 ```{r}
+#transaction count exploratory plot, not included as couldn't find way to make easily interpreted
+
 clean_spend |>
   filter(award_total > 0) |>
   mutate(budget_group = cut_number(award_total, n = 5)) |>
