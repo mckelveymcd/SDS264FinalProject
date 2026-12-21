@@ -97,7 +97,7 @@ Interagency Spend Comparison by Year
 ==========================
 
 
-Inputs {.sidebar}
+Agency Selection {.sidebar}
 -------------------------
 
 ```{r, echo=FALSE}
@@ -140,7 +140,7 @@ The five pre-selected agencies are the five largest spenders, based on averages 
 Spending Breakdown by Agency
 ==========================
 
-Inputs {.sidebar}
+Select Year and Agencies {.sidebar}
 -------------------------
 
 ```{r, echo=FALSE}
@@ -152,11 +152,15 @@ inputPanel(
     selected = big_4,
     multiple = TRUE
   ),
-  selectInput(
+  sliderInput(
     inputId = "year",
     label = "Year",
-    choices = unique(clean_spend$year),
-    selected = "2025"
+    min = 2017,
+    max = 2026,
+    value = 2025,
+    step = 1,
+    sep = "", #no commas
+    animate = TRUE
   )
 )
 ```
@@ -250,18 +254,22 @@ clean_spend |>
 Percent Utilization by Year
 ==========================
 
-Inputs {.sidebar}
+Select Year and Agency {.sidebar}
 -------------------------
 
 ```{r, echo=FALSE}
 bracket_levels <- c("$42.2bil - $3.52tril", "$625mil - $42.2bil", "$104mil - $625mil", "$21.9mil - $104mil", "$875k - $21.9mil") #for some reason just unique(clean_spend$budget_group) doesn't work? but this does!
 
 inputPanel(
-    selectInput(
+  sliderInput(
     inputId = "year2",
     label = "Year",
-    choices = unique(clean_spend$year),
-    selected = "2025"
+    min = 2017,
+    max = 2026,
+    value = 2025,
+    step = 1,
+    sep = "",
+    animate = TRUE
   ),
   selectInput(
     inputId = "bracket",
