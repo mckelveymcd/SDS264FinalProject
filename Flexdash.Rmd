@@ -64,7 +64,7 @@ clean_spend |>
 As you can see, award and non-award spending tend to make up about equal parts of the total federal spending. This is typically not the case, however, for individual agencies, as you can explore [here](#spending-breakdown-by-agency). The number of transactions referenced in the above table is the total number of award transactions and does not include transactions classified as non-award spending. Spending can also be viewed in one of two ways: budgetary obligations and budgetary outlay. Budgetary obligations are committed funds and are laid out in contract signings, grant awards, or hiring an employee. Budgetary outlays, however, are actual concrete money transfers. These are electronic transfers, checks, and cash only. The table above details budgetary obligations over the last 10 years, and this is the metric this project will focus on as it is how award categories are tracked and is a better snapshot of long-term government spending.
 
 
-Find code for this project [here](https://github.com/mckelveymcd/SDS264FinalProject)
+Find code for this project [here](https://github.com/mckelveymcd/SDS264FinalProject).
 
 Column {data-width=150}
 -------------------------
